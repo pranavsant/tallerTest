@@ -1,5 +1,8 @@
 /**
  * useEvents — React Query hooks for the events resource.
+ *
+ * Data is persisted client-side (localStorage). React Query is still used so
+ * that all views share one cache and refresh consistently after mutations.
  */
 
 import {
@@ -10,40 +13,31 @@ import {
   type UseMutationResult,
 } from "@tanstack/react-query";
 import { eventsApi } from "../api/eventsApi";
-import type { EventDTO, CreateEventDTO, UpdateEventDTO } from "../types/event.types";
+import type {
+  CalendarEvent,
+  CreateEventInput,
+  UpdateEventInput,
+} from "../types/event.types";
 
 // ── Query keys ────────────────────────────────────────────────────────────────
 
 export const eventKeys = {
   all: ["events"] as const,
   lists: () => [...eventKeys.all, "list"] as const,
-  list: (filters?: Record<string, string>) =>
-    [...eventKeys.lists(), filters] as const,
   details: () => [...eventKeys.all, "detail"] as const,
   detail: (id: string) => [...eventKeys.details(), id] as const,
 };
 
 // ── Queries ───────────────────────────────────────────────────────────────────
 
-export function useEvents(): UseQueryResult<EventDTO[]> {
+export function useEvents(): UseQueryResult<CalendarEvent[]> {
   return useQuery({
     queryKey: eventKeys.lists(),
     queryFn: () => eventsApi.listAll(),
   });
 }
 
-export function useEventsByRange(
-  startAt: string,
-  endAt: string
-): UseQueryResult<EventDTO[]> {
-  return useQuery({
-    queryKey: eventKeys.list({ startAt, endAt }),
-    queryFn: () => eventsApi.getByRange(startAt, endAt),
-    enabled: Boolean(startAt && endAt),
-  });
-}
-
-export function useEvent(id: string): UseQueryResult<EventDTO> {
+export function useEvent(id: string): UseQueryResult<CalendarEvent> {
   return useQuery({
     queryKey: eventKeys.detail(id),
     queryFn: () => eventsApi.getById(id),
@@ -53,24 +47,31 @@ export function useEvent(id: string): UseQueryResult<EventDTO> {
 
 // ── Mutations ─────────────────────────────────────────────────────────────────
 
-export function useCreateEvent(): UseMutationResult<EventDTO, Error, CreateEventDTO> {
+export function useCreateEvent(): UseMutationResult<
+  CalendarEvent,
+  Error,
+  CreateEventInput
+> {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (dto: CreateEventDTO) => eventsApi.create(dto),
+    mutationFn: (input: CreateEventInput) => eventsApi.create(input),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: eventKeys.lists() });
+      void queryClient.invalidateQueries({ queryKey: eventKeys.all });
     },
   });
 }
 
-export function useUpdateEvent(
-  id: string
-): UseMutationResult<EventDTO, Error, Partial<UpdateEventDTO>> {
+export function useUpdateEvent(): UseMutationResult<
+  CalendarEvent,
+  Error,
+  { id: string; input: UpdateEventInput }
+> {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (dto: Partial<UpdateEventDTO>) => eventsApi.update(id, dto),
+    mutationFn: ({ id, input }: { id: string; input: UpdateEventInput }) =>
+      eventsApi.update(id, input),
     onSuccess: (updated) => {
-      queryClient.setQueryData(eventKeys.detail(id), updated);
+      queryClient.setQueryData(eventKeys.detail(updated.id), updated);
       void queryClient.invalidateQueries({ queryKey: eventKeys.lists() });
     },
   });

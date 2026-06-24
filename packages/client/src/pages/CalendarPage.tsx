@@ -1,49 +1,80 @@
-import { useState } from "react";
-import { format, startOfMonth, endOfMonth, addMonths, subMonths } from "date-fns";
-import { useEventsByRange } from "../hooks/useEvents";
-import EventCard from "../components/EventCard";
+import { useMemo, useState } from "react";
+import { useEvents } from "../hooks/useEvents";
+import CalendarGrid from "../components/CalendarGrid";
+import DayDetail from "../components/DayDetail";
+import Modal from "../components/Modal";
+import { fromDateKey, groupEventsByDate, toDateKey } from "../utils/calendar";
+
+const MONTH_FORMAT = new Intl.DateTimeFormat(undefined, {
+  month: "long",
+  year: "numeric",
+});
+
+const DAY_FORMAT = new Intl.DateTimeFormat(undefined, {
+  weekday: "long",
+  month: "long",
+  day: "numeric",
+  year: "numeric",
+});
 
 export default function CalendarPage(): JSX.Element {
-  const [currentMonth, setCurrentMonth] = useState(new Date());
+  const [month, setMonth] = useState(() => new Date());
+  const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
 
-  const startAt = startOfMonth(currentMonth).toISOString();
-  const endAt = endOfMonth(currentMonth).toISOString();
+  const { data: events = [], isLoading, isError, error } = useEvents();
 
-  const { data: events, isLoading, isError, error } = useEventsByRange(startAt, endAt);
+  const eventsByDate = useMemo(() => groupEventsByDate(events), [events]);
+
+  const goToPrevMonth = (): void =>
+    setMonth((m) => new Date(m.getFullYear(), m.getMonth() - 1, 1));
+  const goToNextMonth = (): void =>
+    setMonth((m) => new Date(m.getFullYear(), m.getMonth() + 1, 1));
+  const goToToday = (): void => setMonth(new Date());
+
+  const selectedEvents = selectedDateKey ? (eventsByDate.get(selectedDateKey) ?? []) : [];
 
   return (
     <div className="calendar-page">
       <div className="calendar-header">
-        <button
-          onClick={() => setCurrentMonth((m) => subMonths(m, 1))}
-          aria-label="Previous month"
-        >
+        <button onClick={goToPrevMonth} aria-label="Previous month">
           ‹
         </button>
-        <h1>{format(currentMonth, "MMMM yyyy")}</h1>
-        <button
-          onClick={() => setCurrentMonth((m) => addMonths(m, 1))}
-          aria-label="Next month"
-        >
+        <h1>{MONTH_FORMAT.format(month)}</h1>
+        <button onClick={goToNextMonth} aria-label="Next month">
           ›
+        </button>
+        <button className="btn btn-secondary today-btn" onClick={goToToday}>
+          Today
         </button>
       </div>
 
       {isLoading && <p className="status-message">Loading events…</p>}
       {isError && (
         <p className="status-message error">
-          Failed to load events: {error instanceof Error ? error.message : "Unknown error"}
+          Failed to load events:{" "}
+          {error instanceof Error ? error.message : "Unknown error"}
         </p>
       )}
 
       {!isLoading && !isError && (
-        <div className="event-list">
-          {events && events.length > 0 ? (
-            events.map((event) => <EventCard key={event.id} event={event} />)
-          ) : (
-            <p className="status-message">No events this month.</p>
-          )}
-        </div>
+        <CalendarGrid
+          month={month}
+          events={events}
+          onSelectDay={(date) => setSelectedDateKey(toDateKey(date))}
+        />
+      )}
+
+      {selectedDateKey && (
+        <Modal
+          title={DAY_FORMAT.format(fromDateKey(selectedDateKey))}
+          onClose={() => setSelectedDateKey(null)}
+        >
+          <DayDetail
+            dateKey={selectedDateKey}
+            events={selectedEvents}
+            onClose={() => setSelectedDateKey(null)}
+          />
+        </Modal>
       )}
     </div>
   );

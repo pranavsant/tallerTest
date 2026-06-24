@@ -1,65 +1,37 @@
 /**
- * eventsApi — thin HTTP client for the Calendar API.
+ * eventsApi — data-access facade for calendar events.
  *
- * All server communication is centralised here; components never call
- * fetch/axios directly.
+ * Persistence is entirely client-side (localStorage via `eventsStore`). The
+ * functions are async so that React Query's query/mutation model works
+ * unchanged, and so the backing store could later be swapped for a real API
+ * without touching the hooks or components.
  */
 
-import axios from "axios";
+import { eventsStore } from "../storage/eventsStore";
 import type {
-  EventDTO,
-  CreateEventDTO,
-  UpdateEventDTO,
+  CalendarEvent,
+  CreateEventInput,
+  UpdateEventInput,
 } from "../types/event.types";
 
-const apiClient = axios.create({
-  baseURL: "/api/v1",
-  headers: { "Content-Type": "application/json" },
-});
-
-// Unwrap the { data: T } envelope returned by the server
-apiClient.interceptors.response.use((response) => {
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-  if (response.data && "data" in response.data) {
-    return { ...response, data: response.data.data };
-  }
-  return response;
-});
-
-// ── API functions ─────────────────────────────────────────────────────────────
-
 export const eventsApi = {
-  listAll: async (): Promise<EventDTO[]> => {
-    const res = await apiClient.get<EventDTO[]>("/events");
-    return res.data;
+  listAll: (): Promise<CalendarEvent[]> => Promise.resolve(eventsStore.list()),
+
+  getById: (id: string): Promise<CalendarEvent> => {
+    const event = eventsStore.getById(id);
+    return event
+      ? Promise.resolve(event)
+      : Promise.reject(new Error(`Event "${id}" was not found.`));
   },
 
-  getById: async (id: string): Promise<EventDTO> => {
-    const res = await apiClient.get<EventDTO>(`/events/${id}`);
-    return res.data;
-  },
+  create: (input: CreateEventInput): Promise<CalendarEvent> =>
+    Promise.resolve(eventsStore.create(input)),
 
-  getByRange: async (startAt: string, endAt: string): Promise<EventDTO[]> => {
-    const res = await apiClient.get<EventDTO[]>("/events/range", {
-      params: { startAt, endAt },
-    });
-    return res.data;
-  },
+  update: (id: string, input: UpdateEventInput): Promise<CalendarEvent> =>
+    Promise.resolve(eventsStore.update(id, input)),
 
-  create: async (dto: CreateEventDTO): Promise<EventDTO> => {
-    const res = await apiClient.post<EventDTO>("/events", dto);
-    return res.data;
-  },
-
-  update: async (id: string, dto: Partial<UpdateEventDTO>): Promise<EventDTO> => {
-    const res = await apiClient.patch<EventDTO>(`/events/${id}`, dto);
-    return res.data;
-  },
-
-  delete: async (id: string): Promise<{ deleted: boolean; id: string }> => {
-    const res = await apiClient.delete<{ deleted: boolean; id: string }>(
-      `/events/${id}`
-    );
-    return res.data;
+  delete: (id: string): Promise<{ deleted: boolean; id: string }> => {
+    eventsStore.remove(id);
+    return Promise.resolve({ deleted: true, id });
   },
 };

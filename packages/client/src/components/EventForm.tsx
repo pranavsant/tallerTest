@@ -1,33 +1,26 @@
 import { useState, type FormEvent } from "react";
-import type { CreateEventDTO, RecurrenceRule } from "../types/event.types";
+import type { CreateEventInput } from "../types/event.types";
 
 interface EventFormProps {
-  initialValues?: Partial<CreateEventDTO>;
-  onSubmit: (dto: CreateEventDTO) => Promise<void>;
+  initialValues?: Partial<CreateEventInput>;
+  onSubmit: (input: CreateEventInput) => void | Promise<void>;
+  onCancel?: () => void;
   isSubmitting?: boolean;
+  submitLabel?: string;
 }
-
-const RECURRENCE_OPTIONS: RecurrenceRule[] = [
-  "none",
-  "daily",
-  "weekly",
-  "monthly",
-  "yearly",
-];
 
 export default function EventForm({
   initialValues,
   onSubmit,
+  onCancel,
   isSubmitting = false,
+  submitLabel = "Save Event",
 }: EventFormProps): JSX.Element {
   const [title, setTitle] = useState(initialValues?.title ?? "");
+  const [date, setDate] = useState(initialValues?.date ?? "");
+  const [startTime, setStartTime] = useState(initialValues?.startTime ?? "");
+  const [endTime, setEndTime] = useState(initialValues?.endTime ?? "");
   const [description, setDescription] = useState(initialValues?.description ?? "");
-  const [startAt, setStartAt] = useState(initialValues?.startAt ?? "");
-  const [endAt, setEndAt] = useState(initialValues?.endAt ?? "");
-  const [location, setLocation] = useState(initialValues?.location ?? "");
-  const [recurrence, setRecurrence] = useState<RecurrenceRule>(
-    initialValues?.recurrence ?? "none"
-  );
   const [validationError, setValidationError] = useState<string | null>(null);
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>): Promise<void> => {
@@ -38,20 +31,21 @@ export default function EventForm({
       setValidationError("Title is required.");
       return;
     }
-    if (!startAt) {
-      setValidationError("Start date/time is required.");
+    if (!date) {
+      setValidationError("Date is required.");
       return;
     }
-    if (!endAt) {
-      setValidationError("End date/time is required.");
-      return;
-    }
-    if (new Date(startAt) > new Date(endAt)) {
-      setValidationError("Start must be before end.");
+    if (startTime && endTime && startTime > endTime) {
+      setValidationError("Start time must be before end time.");
       return;
     }
 
-    await onSubmit({ title, description, startAt, endAt, location, recurrence });
+    const input: CreateEventInput = { title: title.trim(), date };
+    if (startTime) input.startTime = startTime;
+    if (endTime) input.endTime = endTime;
+    if (description.trim()) input.description = description.trim();
+
+    await onSubmit(input);
   };
 
   return (
@@ -73,7 +67,40 @@ export default function EventForm({
         value={title}
         onChange={(e) => setTitle(e.target.value)}
         placeholder="e.g. Team standup"
+        autoFocus
       />
+
+      <label htmlFor="date">
+        Date <span aria-hidden="true">*</span>
+      </label>
+      <input
+        id="date"
+        type="date"
+        required
+        value={date}
+        onChange={(e) => setDate(e.target.value)}
+      />
+
+      <div className="form-row">
+        <div className="form-col">
+          <label htmlFor="startTime">Start time</label>
+          <input
+            id="startTime"
+            type="time"
+            value={startTime}
+            onChange={(e) => setStartTime(e.target.value)}
+          />
+        </div>
+        <div className="form-col">
+          <label htmlFor="endTime">End time</label>
+          <input
+            id="endTime"
+            type="time"
+            value={endTime}
+            onChange={(e) => setEndTime(e.target.value)}
+          />
+        </div>
+      </div>
 
       <label htmlFor="description">Description</label>
       <textarea
@@ -82,57 +109,24 @@ export default function EventForm({
         rows={3}
         value={description}
         onChange={(e) => setDescription(e.target.value)}
-        placeholder="Optional details…"
+        placeholder="Optional notes…"
       />
 
-      <label htmlFor="startAt">
-        Start <span aria-hidden="true">*</span>
-      </label>
-      <input
-        id="startAt"
-        type="datetime-local"
-        required
-        value={startAt}
-        onChange={(e) => setStartAt(new Date(e.target.value).toISOString())}
-      />
-
-      <label htmlFor="endAt">
-        End <span aria-hidden="true">*</span>
-      </label>
-      <input
-        id="endAt"
-        type="datetime-local"
-        required
-        value={endAt}
-        onChange={(e) => setEndAt(new Date(e.target.value).toISOString())}
-      />
-
-      <label htmlFor="location">Location</label>
-      <input
-        id="location"
-        type="text"
-        maxLength={300}
-        value={location}
-        onChange={(e) => setLocation(e.target.value)}
-        placeholder="e.g. Conference Room B"
-      />
-
-      <label htmlFor="recurrence">Recurrence</label>
-      <select
-        id="recurrence"
-        value={recurrence}
-        onChange={(e) => setRecurrence(e.target.value as RecurrenceRule)}
-      >
-        {RECURRENCE_OPTIONS.map((r) => (
-          <option key={r} value={r}>
-            {r.charAt(0).toUpperCase() + r.slice(1)}
-          </option>
-        ))}
-      </select>
-
-      <button type="submit" disabled={isSubmitting} className="btn btn-primary">
-        {isSubmitting ? "Saving…" : "Save Event"}
-      </button>
+      <div className="event-actions">
+        {onCancel && (
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={onCancel}
+            disabled={isSubmitting}
+          >
+            Cancel
+          </button>
+        )}
+        <button type="submit" disabled={isSubmitting} className="btn btn-primary">
+          {isSubmitting ? "Saving…" : submitLabel}
+        </button>
+      </div>
     </form>
   );
 }

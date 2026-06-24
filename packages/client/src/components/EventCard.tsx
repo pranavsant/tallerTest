@@ -1,28 +1,20 @@
-import { Link } from "react-router-dom";
-import { format } from "date-fns";
-import type { EventDTO } from "../types/event.types";
+import type { CalendarEvent } from "../types/event.types";
+import { formatTimeRange } from "../utils/calendar";
 
 interface EventCardProps {
-  event: EventDTO;
+  event: CalendarEvent;
+  onSelect?: (event: CalendarEvent) => void;
 }
 
-export default function EventCard({ event }: EventCardProps): JSX.Element {
-  const start = new Date(event.startAt);
-
+/** A single event row, used in the day-detail list. */
+export default function EventCard({ event, onSelect }: EventCardProps): JSX.Element {
   return (
-    <Link to={`/events/${event.id}`} className="event-card">
-      <div className="event-card-time">
-        {event.isAllDay ? "All day" : format(start, "HH:mm")}
-      </div>
+    <button type="button" className="event-card" onClick={() => onSelect?.(event)}>
+      <div className="event-card-time">{formatTimeRange(event)}</div>
       <div className="event-card-body">
         <h3 className="event-card-title">{event.title}</h3>
-        {event.location && (
-          <p className="event-card-location">📍 {event.location}</p>
-        )}
+        {event.description && <p className="event-card-location">{event.description}</p>}
       </div>
-      {event.recurrence !== "none" && (
-        <span className="event-card-badge">{event.recurrence}</span>
-      )}
-    </Link>
+    </button>
   );
 }

@@ -1,37 +1,36 @@
 /**
- * Client-side type definitions that mirror the server DTOs.
- * Kept in sync manually (or via a shared package in a larger monorepo).
+ * Client-side event model.
+ *
+ * Events are persisted in the browser (localStorage) — there is no server
+ * round-trip. The model is intentionally simple: a required title and calendar
+ * day, with optional start/end times and notes.
  */
 
-export type RecurrenceRule = "none" | "daily" | "weekly" | "monthly" | "yearly";
-
-export interface EventDTO {
+/** A calendar event as stored and rendered. */
+export interface CalendarEvent {
   id: string;
   title: string;
-  description: string;
-  startAt: string;   // ISO-8601
-  endAt: string;     // ISO-8601
-  location: string;
-  recurrence: RecurrenceRule;
-  isAllDay: boolean;
-  createdAt: string; // ISO-8601
-  updatedAt: string; // ISO-8601
+  /** Calendar day in `YYYY-MM-DD` (local) format. */
+  date: string;
+  /** Optional start time in `HH:mm` (24h) format. */
+  startTime?: string;
+  /** Optional end time in `HH:mm` (24h) format. */
+  endTime?: string;
+  /** Optional free-form description / notes. */
+  description?: string;
+  /** ISO-8601 timestamps. */
+  createdAt: string;
+  updatedAt: string;
 }
 
-export interface CreateEventDTO {
+/** Fields a user supplies when creating an event. */
+export interface CreateEventInput {
   title: string;
+  date: string;
+  startTime?: string;
+  endTime?: string;
   description?: string;
-  startAt: string;
-  endAt: string;
-  location?: string;
-  recurrence?: RecurrenceRule;
 }
 
-export interface UpdateEventDTO {
-  title?: string;
-  description?: string;
-  startAt?: string;
-  endAt?: string;
-  location?: string;
-  recurrence?: RecurrenceRule;
-}
+/** Fields a user may change when editing an event. */
+export type UpdateEventInput = Partial<CreateEventInput>;
